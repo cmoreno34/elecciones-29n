@@ -123,6 +123,12 @@ if __name__ == "__main__":
     last_push = 0.0
     pending = False
     MIN_GAP = float(os.environ.get("PUSH_GAP", "330"))
+    # no publica antes de esta hora (hora local del equipo = hora peninsular española) del día de arranque:
+    # cierre de colegios a las 20:00. PUBLISH_FROM= (vacío) lo desactiva
+    pf = os.environ.get("PUBLISH_FROM", "20:00")
+    publish_from = time.mktime(time.strptime(time.strftime("%Y-%m-%d ") + pf, "%Y-%m-%d %H:%M")) if pf else 0.0
+    if time.time() < publish_from:
+        log(f"publicación en GitHub en pausa hasta las {pf}")
     while True:
         changed = False
         cands = sorted(glob.glob(os.path.join(INBOX, "*.json")) + glob.glob(os.path.join(DL, "*")), key=os.path.getmtime)
@@ -149,7 +155,7 @@ if __name__ == "__main__":
                 seen_bad.add(p)
         if changed:
             pending = True
-        if pending and time.time() - last_push >= MIN_GAP:
+        if pending and time.time() >= publish_from and time.time() - last_push >= MIN_GAP:
             publish()
             last_push = time.time()
             pending = False
