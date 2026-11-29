@@ -145,7 +145,7 @@ details summary{cursor:pointer;color:var(--ink2)}
     <div class="card note">
       <h2>Cómo se proyecta</h2>
       <p><b>Datos:</b> escrutinio provisional oficial del Ministerio del Interior, municipio a municipio, y resultados de 2023 y 2019 (abril y noviembre).</p>
-      <p><b>Base:</b> para cada municipio, el voto esperado de cada familia política = 70% 2023 + 20% 2019-N + 10% 2019-A.</p>
+      <p><b>Base:</b> para cada municipio, el voto esperado de cada familia política = resultado de 2023 (la tabla de sensibilidad muestra qué pasaría mezclando 2019).</p>
       <p><b>Swing:</b> en lo ya contado se compara el voto real con el esperado <i>en esos mismos municipios</i>. Así se corrige que primero se cuenten pueblos pequeños y las ciudades lleguen tarde. El swing de cada provincia se apoya en el de su comunidad y en el nacional mientras hay poco escrutado, lo que permite estimar ya con un 1-5%.</p>
       <p><b>Lo que falta:</b> base del municipio × swing, con la participación también corregida; los municipios a medio contar mezclan su propio voto.</p>
       <p><b>Escaños:</b> D'Hondt con umbral del 3% en cada circunscripción. Horquillas con 400 simulaciones. Senado: 3+1 por provincia según votos de candidatos.</p>
@@ -218,7 +218,7 @@ function render() {
   $('#k-blocp').textContent = d.escrutado_pct > 0 ? pct(b.proj_pct, 1) : '–';
   $('#k-blocp2').textContent = d.escrutado_pct > 0 ? `escrutado ${pct(b.obs_pct, 1)}` : '';
   $('#hemihint').innerHTML = d.escrutado_pct > 0 ? '350 escaños · mayoría absoluta 176 · horquilla = intervalo 90% (Monte Carlo)'
-    : '<span class="warn">Aún sin escrutinio: se muestra la base histórica 70/20/10 aplicada al censo, no una previsión. La proyección arranca con los primeros datos (≈20:30).</span>';
+    : '<span class="warn">Aún sin escrutinio: se muestra la base histórica (2023) aplicada al censo, no una previsión. La proyección arranca con los primeros datos (≈20:30).</span>';
   hemicycle(); partyTable(); drawMap(); provDetail(); evo(); senate(); sens();
 }
 

@@ -1,7 +1,7 @@
 """Proyección de final de escrutinio (Congreso + Senado) a partir del estado acumulado.
 
 Método A (municipio a municipio):
-  * Base histórica por municipio y familia: 70% 2023 + 20% 2019-N + 10% 2019-A (pesos configurables).
+  * Base histórica por municipio y familia: 100% 2023 (pesos configurables; antes 70% 2023 + 20% 2019-N + 10% 2019-A).
   * En lo ya escrutado se compara voto observado con el esperado por la base -> swing proporcional por familia,
     con contracción jerárquica provincia -> comunidad -> España (sirve para proyectar con muy poco escrutado).
   * Lo no escrutado = base del municipio x swing; municipios parciales mezclan su propio voto observado.
@@ -25,8 +25,8 @@ RAW = os.path.join(ROOT, "raw")
 OUT = os.environ.get("ELEC_OUT") or os.path.join(ROOT, "docs", "data")
 os.makedirs(OUT, exist_ok=True)
 
-BASE_W = (0.70, 0.20, 0.10)
-SENS_W = [(0.70, 0.20, 0.10), (1.0, 0.0, 0.0), (0.80, 0.20, 0.0), (0.60, 0.25, 0.15), (0.50, 0.30, 0.20), (0.34, 0.33, 0.33)]
+BASE_W = (1.0, 0.0, 0.0)  # base solo 2023 (antes 70% 2023 + 20% 2019-N + 10% 2019-A)
+SENS_W = [(1.0, 0.0, 0.0), (0.70, 0.20, 0.10), (0.80, 0.20, 0.0), (0.60, 0.25, 0.15), (0.50, 0.30, 0.20), (0.34, 0.33, 0.33)]
 KAPPA = 0.05      # fuerza del prior jerárquico (fracción del censo del ámbito)
 NDRAWS = 400
 # anchura del ruido log-normal del voto pendiente (nacional, comunidad, provincia)
@@ -430,7 +430,7 @@ def run():
                    "participacion": round(100 * (e.get("t") or 0) / e["ce"], 2) if e.get("ce") else None},
            "turnout_ratio": round(meta["t_nat"], 4), "swing_nat": meta["r_nat"],
            "parties": parties, "bloc": bloc, "provinces": sorted(prov_out, key=lambda x: x["name"] or ""),
-           "sensitivity": sens, "senate": senate, "weights": [70, 20, 10], "ndraws": NDRAWS}
+           "sensitivity": sens, "senate": senate, "weights": [round(x * 100) for x in BASE_W], "ndraws": NDRAWS}
     out["turnout"] = turnout_projection(meta["f_nat"], out["obs"]["participacion"])
     hist = load(os.path.join(OUT, "history.json"), [])
     snap = {"t": out["updated"], "f": out["escrutado_pct"], "seats": {p["id"]: p["seats"] for p in parties if p["seats"]},
