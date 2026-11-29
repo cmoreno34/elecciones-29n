@@ -102,6 +102,9 @@ def publish():
 if __name__ == "__main__":
     log("watcher arrancado")
     seen_bad = set()
+    last_push = 0.0
+    pending = False
+    MIN_GAP = float(os.environ.get("PUSH_GAP", "330"))
     while True:
         changed = False
         cands = sorted(glob.glob(os.path.join(DL, "*")), key=os.path.getmtime)
@@ -124,5 +127,9 @@ if __name__ == "__main__":
                 log(f"error procesando {p}: {e}")
                 seen_bad.add(p)
         if changed:
+            pending = True
+        if pending and time.time() - last_push >= MIN_GAP:
             publish()
+            last_push = time.time()
+            pending = False
         time.sleep(5)
