@@ -103,8 +103,22 @@ def publish():
     log("publicado")
 
 
+def keep_awake():
+    """Pide a Windows que no suspenda el equipo mientras el vigilante esté en marcha (la pantalla sí puede apagarse)."""
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+        ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
+        log("suspensión del equipo bloqueada mientras corra el vigilante")
+    except Exception as e:  # noqa
+        log(f"no se pudo bloquear la suspensión: {e}")
+
+
 if __name__ == "__main__":
     log("watcher arrancado")
+    keep_awake()
     seen_bad = set()
     last_push = 0.0
     pending = False
