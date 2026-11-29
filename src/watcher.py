@@ -12,6 +12,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "raw")
 LIVE = os.path.join(RAW, "live")
 DL = os.path.join(os.path.expanduser("~"), "Downloads")
+INBOX = os.path.join(RAW, "inbox")  # el colector escribe aquí directamente (File System Access API)
+os.makedirs(INBOX, exist_ok=True)
 os.makedirs(LIVE, exist_ok=True)
 STATE = os.path.join(RAW, "state.json")
 NO_PUSH = "--no-push" in sys.argv
@@ -107,7 +109,7 @@ if __name__ == "__main__":
     MIN_GAP = float(os.environ.get("PUSH_GAP", "330"))
     while True:
         changed = False
-        cands = sorted(glob.glob(os.path.join(DL, "*")), key=os.path.getmtime)
+        cands = sorted(glob.glob(os.path.join(INBOX, "*.json")) + glob.glob(os.path.join(DL, "*")), key=os.path.getmtime)
         for p in cands:
             if p in seen_bad or not os.path.isfile(p):
                 continue
