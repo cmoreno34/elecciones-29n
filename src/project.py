@@ -29,6 +29,8 @@ BASE_W = (0.70, 0.20, 0.10)
 SENS_W = [(0.70, 0.20, 0.10), (1.0, 0.0, 0.0), (0.80, 0.20, 0.0), (0.60, 0.25, 0.15), (0.50, 0.30, 0.20), (0.34, 0.33, 0.33)]
 KAPPA = 0.05      # fuerza del prior jerárquico (fracción del censo del ámbito)
 NDRAWS = 400
+# anchura del ruido log-normal del voto pendiente (nacional, comunidad, provincia)
+SIG_NAT, SIG_CCAA, SIG_PROV = 0.15, 0.10, 0.12
 EPS = 1e-3
 
 CCAA = {"04": "AN", "11": "AN", "14": "AN", "18": "AN", "21": "AN", "23": "AN", "29": "AN", "41": "AN",
@@ -315,8 +317,12 @@ def run():
     prov_out = []
     draws_tot = defaultdict(lambda: np.zeros(NDRAWS, dtype=np.int32))
     rng = np.random.default_rng(2026)
-    sig_nat = 0.06 * (1 - meta["f_nat"]) + 0.005
+    # Incertidumbre del voto pendiente: el voto que falta (grandes ciudades, Madrid, Canarias…) no se parece
+    # al ya contado, así que se usa ruido común nacional + por comunidad + por provincia, bastante más ancho
+    # que un simple error de muestreo. Escala con la fracción del censo que falta por escrutar.
+    sig_nat = SIG_NAT * (1 - meta["f_nat"]) + 0.01
     nat_noise = {}
+    cc_noise = {}
     tot_valid_proj = 0.0
     for pc, R in results.items():
         S = seats_of(pc)
@@ -337,12 +343,17 @@ def run():
         rem_c = np.array([candv[c] for c in cands]) - obs_c
         rem_b = blank - obs_blank
         famidx = [fams.index(fam26(c)) for c in cands]
-        sig_p = 0.07 * (1 - f_p) + 0.005
+        sig_p = SIG_PROV * (1 - f_p) + 0.01
+        sig_c = SIG_CCAA * (1 - f_p)
+        cc = CCAA.get(pc, "XX")
         for f in fams:
             if f not in nat_noise:
                 nat_noise[f] = rng.standard_normal(NDRAWS)
+            if (cc, f) not in cc_noise:
+                cc_noise[(cc, f)] = rng.standard_normal(NDRAWS)
         zp = rng.standard_normal((NDRAWS, len(fams)))
-        mult = np.exp(sig_nat * np.stack([nat_noise[f] for f in fams], 1) + sig_p * zp)  # (D, F)
+        mult = np.exp(sig_nat * np.stack([nat_noise[f] for f in fams], 1)
+                      + sig_c * np.stack([cc_noise[(cc, f)] for f in fams], 1) + sig_p * zp)  # (D, F)
         remD = np.clip(rem_c[None, :], 0, None) * mult[:, famidx]
         Vd = np.concatenate([obs_c[None, :] + remD, (obs_blank + max(rem_b, 0) * mult[:, [fams.index("BLANK")]])], 1)
         if S > 0 and len(cands):
