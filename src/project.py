@@ -10,6 +10,7 @@ Método A (municipio a municipio):
 import json
 import math
 import os
+import re
 import sys
 import time
 from collections import defaultdict
@@ -17,7 +18,7 @@ from collections import defaultdict
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
-from families import AGRUP26, fam_from_siglas  # noqa
+from families import AGRUP26, fam_from_siglas, norm  # noqa
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "raw")
@@ -436,16 +437,47 @@ SEN_SEATS_ISLAND = {"MALLORCA": 3, "GRAN CANARIA": 3, "TENERIFE": 3}
 CT_PROVS = {"08", "17", "25", "43"}
 
 
-def sen_family(pcode, prov):
+# Grupos de voto del Congreso que alimentan las listas del Senado. La izquierda se separa por
+# agrupación: SDP = PSOE + Frente Amplio (+ Compromís); Podemos va aparte salvo donde la lista lo incluye.
+GROUP_AGR = {"12": "POD", "13": "FA", "30": "CAN", "77": "COMP"}
+GROUP_DISP = {"POD": "12", "FA": "13", "CAN": "30", "COMP": "77"}
+LEFT_MARKERS = {"SDP", "SUMAR", "MES", "IU", "EU", "EUIB", "EUPV", "MS", "GXF", "COMPROMIS", "COMUNS", "ECP", "CHA",
+                "MM", "EM", "EZAN", "IUN", "BATZARRE", "PODEM", "PODEMOS", "ARA"}
+# votos por elector según escaños (LOREG art. 166)
+SEN_VOTES = {4: 3, 3: 2, 2: 2, 1: 1}
+# fracción de los votos sobrantes que van al aliado cuando el propio partido presenta menos candidatos que votos
+SEN_TRANSFER = {("VOX", "PP"): 0.8, ("PP", "VOX"): 0.8, ("POD", "LEFT"): 0.5}
+
+
+def cgroup(c, cat=C26):
+    return GROUP_AGR.get(agrup26(c, cat)) or fam26(c, cat)
+
+
+def sen_groups(pcode, prov):
+    """Grupos del Congreso cuyo voto recibe una lista del Senado."""
     p = S26.get(str(pcode), {})
-    sg = (p.get("siglas") or "").upper()
-    nm = (p.get("nombre") or "").upper()
-    if sg.startswith("SDP") or "SENADO DE PROGRESO" in sg or "SENADO DE PROGRESO" in nm or (
-            "PSOE" in sg and any(x in sg for x in ("SUMAR", "MÉS", "MES ", "IU", "GXF", "EUIB", "MS", "COMPROMIS"))):
-        return "PSOE+IZQ"
+    sg, nm = norm(p.get("siglas")), norm(p.get("nombre"))
+    a = str(p.get("agrupacion"))
+    if a in GROUP_AGR:
+        return (GROUP_AGR[a],)
     if "ERC" in sg and "BILDU" in sg:
-        return "ERC" if prov in CT_PROVS else "BILDU"
-    return fam26(pcode, S26)
+        return ("ERC",) if prov in CT_PROVS else ("BILDU",)
+    f = fam26(pcode, S26)
+    if a == "84" or "SENADO DE PROGRESO" in sg + " " + nm or f == "PSOE":
+        toks = set(re.split(r"[^A-Z0-9]+", sg))
+        g = ["PSOE"]
+        if toks & LEFT_MARKERS or a == "84":
+            g += ["FA", "COMP"]
+        if toks & {"PODEM", "PODEMOS"}:
+            g.append("POD")
+        return tuple(g)
+    return (f,)
+
+
+def sen_bloc(groups):
+    if "PSOE" in groups:
+        return "LEFT"
+    return groups[0] if len(groups) == 1 else None
 
 
 def senate_projection(results, split):
@@ -475,36 +507,58 @@ def senate_projection(results, split):
         fams = R["fams"]
         Ccong = state["cong"][pc]["prov"].get("cn") or 1
         Econg = max(R["f"] * Ccong, 1)
-
-        def famvec(f, arr):
-            if f == "PSOE+IZQ":
-                return sum(arr[fams.index(x)] for x in ("PSOE", "IZQ") if x in fams)
-            return arr[fams.index(f)] if f in fams else 0.0
-        # id de visualización: candidatura del Congreso de la misma familia con más voto en la provincia
+        # voto proyectado y observado del Congreso por grupo
+        sp = split(R)
+        gproj = defaultdict(float); gobs = defaultdict(float)
+        for c, s in sp.items():
+            g = cgroup(c)
+            gproj[g] += R["projF"][fams.index(fam26(c))] * s
+            gobs[g] += R["cand_obs"].get(c, 0)
         main_id = {}
         for c in R["cands"]:
-            f = fam26(c)
-            v = R["projF"][fams.index(f)] if f in fams else 0
-            if f not in main_id:
-                main_id[f] = agrup26(c)
-        main_id["PSOE+IZQ"] = main_id.get("PSOE", "1")
+            main_id.setdefault(fam26(c), agrup26(c))
 
         def disp(pcode):
-            f = sen_family(pcode, pc)
-            return main_id.get(f) or ("S" + agrup26(pcode, S26))
-        nlists = defaultdict(set)
+            g = sen_groups(pcode, pc)[0]
+            return GROUP_DISP.get(g) or main_id.get(g) or ("S" + agrup26(pcode, S26))
+        groups = {pcode: sen_groups(pcode, pc) for (pcode, _) in cands}
+        ncand = defaultdict(int)
         for (pcode, _) in cands:
-            nlists[sen_family(pcode, pc)].add(pcode)
+            ncand[pcode] += 1
+        lists_by_gs = defaultdict(set)
+        for pcode, gs in groups.items():
+            lists_by_gs[gs].add(pcode)
+        bloc_n = defaultdict(int)  # candidatos por bloque (para votos sobrantes)
+        bloc_lists = defaultdict(list)
+        for pcode, gs in groups.items():
+            b = sen_bloc(gs)
+            if b:
+                bloc_n[b] += ncand[pcode]; bloc_lists[b].append(pcode)
+        m = SEN_VOTES.get(nseats, min(nseats, 3))
+        # votos recibidos por transferencia de aliados (por candidato de la lista receptora)
+        transfer = defaultdict(float)
+        for (don, rec), alpha in SEN_TRANSFER.items():
+            Vd = sum(gproj.get(g, 0.0) for g in (("PSOE", "FA", "COMP") if don == "LEFT" else (don,)))
+            spare = max(m - bloc_n.get(don, 0), 0)
+            nr = bloc_n.get(rec, 0)
+            if Vd <= 0 or spare <= 0 or nr <= 0:
+                continue
+            for pcode in bloc_lists[rec]:
+                transfer[pcode] += Vd * alpha * min(spare, nr) / nr
         proj = {}
         for key, v in cands.items():
             pcode = key[0]
-            f = sen_family(pcode, pc)
-            pf, of = famvec(f, R["projF"]), famvec(f, R["obsF"])
+            gs = groups[pcode]
+            pf = sum(gproj.get(g, 0.0) for g in gs) / max(len(lists_by_gs[gs]), 1)
+            of = sum(gobs.get(g, 0.0) for g in gs) / max(len(lists_by_gs[gs]), 1)
             if E > 0 and v > 0 and of > 0:
                 proj[key] = v / E * C * (pf / Ccong) / (of / Econg)
+            elif "OTH" in gs:
+                proj[key] = 0.0
             else:
                 order = cinfo[key][1]
-                proj[key] = pf / Ccong * C / max(len(nlists[f]), 1) * (1 - 0.004 * order) if f != "OTH" else 0.0
+                own = pf * min(1.0, m / max(ncand[pcode], 1))
+                proj[key] = (own + transfer.get(pcode, 0.0)) / Ccong * C * (1 - 0.004 * order)
         ranked = sorted(proj.items(), key=lambda x: -x[1])
         elected = ranked[:nseats]
         res = defaultdict(int)
