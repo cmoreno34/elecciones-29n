@@ -122,7 +122,7 @@ if __name__ == "__main__":
     seen_bad = set()
     last_push = 0.0
     pending = False
-    MIN_GAP = float(os.environ.get("PUSH_GAP", "330"))
+    MIN_GAP = float(os.environ.get("PUSH_GAP", "120"))
     # no publica antes de esta hora (hora local del equipo = hora peninsular española) del día de arranque:
     # cierre de colegios a las 20:00. PUBLISH_FROM= (vacío) lo desactiva
     pf = os.environ.get("PUBLISH_FROM", "20:00")

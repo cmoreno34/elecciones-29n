@@ -1,11 +1,11 @@
 // Colector que se ejecuta DENTRO de una pestaña de Chrome con resultados.29neleccionesgenerales.es
 // Lee el backend oficial como hace la propia web y guarda cada ronda como JSON directamente en
 // la carpeta elegida (raw\inbox) con la File System Access API; nunca descarga nada.
-// Modo suave: una ronda cada 5 min, Senado cada 3 rondas y, si la web pide la comprobación
+// Modo suave: una ronda cada 2 min, Senado cada 5 rondas y, si la web pide la comprobación
 // anti-robots (HTTP 202 / x-amzn-waf-action: challenge), se para 15 min en vez de insistir.
 (() => {
   const B = '/backend-difu';
-  const EVERY_MS = 5 * 60000, SEN_EVERY = 3, PAUSE_MS = 15 * 60000;
+  const EVERY_MS = 2 * 60000, SEN_EVERY = 5, PAUSE_MS = 15 * 60000;
   const P = x => (x && typeof x === 'object' && 'pro' in x) ? x.pro : x;
   const st = window.__elec = window.__elec || { round: 0, lastEnv: {}, busy: false, baseSent: false, log: [] };
   const log = m => { st.log.push(new Date().toLocaleTimeString() + ' ' + m); st.log = st.log.slice(-50); };
@@ -103,7 +103,7 @@
       } else log('ERROR ' + e);
     } finally {
       st.busy = false;
-      if (!(st.pausedUntil > Date.now()) && st.dir) setBtn('✅ Colector en marcha (cada 5 min) · NO cierres ni recargues esta pestaña', '#15803d');
+      if (!(st.pausedUntil > Date.now()) && st.dir) setBtn('✅ Colector en marcha (cada 2 min) · NO cierres ni recargues esta pestaña', '#15803d');
     }
   }
   // Solo guardado directo en carpeta: sin carpeta elegida NO descarga nada (la ronda falla y se registra).
@@ -127,7 +127,7 @@
         let d = await window.showDirectoryPicker({ mode: 'readwrite', id: 'elec29n' });
         if (d.name !== 'inbox') d = await d.getDirectoryHandle('inbox', { create: true });
         st.dir = d; log('carpeta elegida: ' + d.name);
-        setBtn('✅ Colector en marcha (cada 5 min) · NO cierres ni recargues esta pestaña', '#15803d');
+        setBtn('✅ Colector en marcha (cada 2 min) · NO cierres ni recargues esta pestaña', '#15803d');
         st.start();
       } catch (e) { log('carpeta no elegida: ' + e); }
     };

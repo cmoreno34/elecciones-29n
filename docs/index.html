@@ -77,7 +77,7 @@ details summary{cursor:pointer;color:var(--ink2)}
     <div><h1>Elecciones generales 29N · escrutinio y proyección</h1>
       <div class="sub" id="upd">Cargando…</div></div>
     <div class="sp"></div>
-    <span class="live"><span class="dot" id="livedot"></span><span id="livetxt">auto 60 s</span></span>
+    <span class="live"><span class="dot" id="livedot"></span><span id="livetxt">auto 30 s</span></span>
     <button id="refresh" title="Recargar datos ahora">↻ Refrescar</button>
     <button id="theme" title="Cambiar tema">◐</button>
   </div>
@@ -170,15 +170,23 @@ function hideTip() { tip.style.display = 'none'; }
 $('#theme').onclick = () => { const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); const n = cur === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = n; try { localStorage.setItem('theme', n) } catch (e) {} };
 
 // ---------- data
+// Los datos se leen del repositorio (raw.githubusercontent.com) para no esperar a que GitHub Pages
+// se reconstruya en cada publicación; la copia de Pages queda como respaldo. Gana la más reciente.
+const RAW = 'https://raw.githubusercontent.com/cmoreno34/elecciones-29n/main/docs/data/';
+const getJ = u => fetch(u, {cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null);
 async function load() {
   try {
     const t = Date.now();
-    const [d, h] = await Promise.all([fetch('data/latest.json?t=' + t).then(r => r.json()), fetch('data/history.json?t=' + t).then(r => r.ok ? r.json() : []).catch(() => [])]);
+    const [dr, dl] = await Promise.all([getJ(RAW + 'latest.json?t=' + t), getJ('data/latest.json?t=' + t)]);
+    const useRaw = dr && (!dl || (dr.generated || '') >= (dl.generated || ''));
+    const d = useRaw ? dr : dl;
+    if (!d) throw new Error('no se pudo leer latest.json');
+    const h = (await getJ((useRaw ? RAW : 'data/') + 'history.json?t=' + t)) || [];
     NOW.data = d; NOW.hist = h; render();
   } catch (e) { $('#upd').textContent = 'Sin datos todavía (' + e.message + ')'; }
 }
 $('#refresh').onclick = load;
-setInterval(load, 60000);
+setInterval(load, 30000);
 load();
 
 const partyById = id => NOW.data.parties.find(p => p.id === id) || {siglas: id, color: '#9aa3ae'};
@@ -190,7 +198,7 @@ function render() {
   $('#upd').textContent = `Datos oficiales de ${up ? up.toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'}) : '–'} · ronda ${d.round} · proyección ${d.weights.join('/')}`;
   const stale = up && (Date.now() - up) > 10 * 60000;
   $('#livedot').className = 'dot' + (stale ? ' stale' : '');
-  $('#livetxt').textContent = stale ? 'datos con retraso' : 'auto 60 s';
+  $('#livetxt').textContent = stale ? 'datos con retraso' : 'auto 30 s';
   $('#progbar').style.width = d.escrutado_pct + '%';
   $('#k-esc').textContent = pct(d.escrutado_pct, 2);
   $('#k-esc2').textContent = `mesas ${pct(d.mesas_pct, 1)}`;
