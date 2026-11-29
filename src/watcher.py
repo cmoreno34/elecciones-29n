@@ -93,7 +93,7 @@ def publish():
     log(f"proyección rc={r.returncode} {r.stdout.strip()[-300:]} {r.stderr.strip()[-1500:]}")
     if r.returncode != 0 or NO_PUSH:
         return
-    cmds = [["git", "add", "docs"], ["git", "commit", "-q", "-m", f"datos {time.strftime('%H:%M:%S')}"], ["git", "push", "-q"]]
+    cmds = [["git", "add", "docs"], ["git", "commit", "-q", "-m", f"datos {time.strftime('%H:%M:%S')}"], ["git", "pull", "-q", "--rebase", "-X", "theirs"], ["git", "push", "-q"]]
     for c in cmds:
         rr = subprocess.run(c, cwd=ROOT, capture_output=True, text=True)
         if rr.returncode != 0 and c[1] != "commit":

@@ -47,7 +47,7 @@ def load(p, default=None):
 
 
 # ---------------------------------------------------------------- catálogo y familias
-static = load(os.path.join(RAW, "static.json"))
+static = load(os.path.join(RAW, "static.json")) or load(os.path.join(ROOT, "data", "static.json"))
 CAT = {}
 for e in static["cat"]["elecciones"]:
     for conv, v in e["convocatoria"].items():
@@ -83,7 +83,7 @@ def info26(code, cat=C26):
 
 # ---------------------------------------------------------------- datos
 state = load(os.environ.get("ELEC_STATE") or os.path.join(RAW, "state.json"))
-H19 = load(os.path.join(RAW, "hist", "h2019.json"))
+H19 = load(os.path.join(RAW, "hist", "h2019.json")) or load(os.path.join(ROOT, "data", "h2019.json"))
 if not state:
     sys.exit("sin estado")
 
