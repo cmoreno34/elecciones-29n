@@ -113,15 +113,18 @@ if __name__ == "__main__":
         for p in cands:
             if p in seen_bad or not os.path.isfile(p):
                 continue
-            if time.time() - os.path.getmtime(p) > 6 * 3600 or os.path.getsize(p) < 30:
-                continue
-            k = sniff(p)
-            if not k:
-                seen_bad.add(p)
-                continue
-            # espera a que el fichero esté completo
-            s1 = os.path.getsize(p); time.sleep(1.0)
-            if os.path.getsize(p) != s1:
+            try:  # los .tmp del navegador pueden desaparecer en cualquier momento
+                if time.time() - os.path.getmtime(p) > 6 * 3600 or os.path.getsize(p) < 30:
+                    continue
+                k = sniff(p)
+                if not k:
+                    seen_bad.add(p)
+                    continue
+                # espera a que el fichero esté completo
+                s1 = os.path.getsize(p); time.sleep(1.0)
+                if os.path.getsize(p) != s1:
+                    continue
+            except OSError:
                 continue
             try:
                 changed |= process(p)
