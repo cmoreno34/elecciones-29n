@@ -7,6 +7,7 @@ Método A (municipio a municipio):
   * Lo no escrutado = base del municipio x swing; municipios parciales mezclan su propio voto observado.
   * D'Hondt por circunscripción con umbral 3%; Monte Carlo para horquillas; sensibilidad a los pesos.
 """
+import glob
 import json
 import math
 import os
@@ -31,6 +32,7 @@ KAPPA = 0.05      # fuerza del prior jerárquico (fracción del censo del ámbit
 NDRAWS = 400
 # anchura del ruido log-normal del voto pendiente (nacional, comunidad, provincia)
 SIG_NAT, SIG_CCAA, SIG_PROV = 0.15, 0.10, 0.12
+USE_TREND = os.environ.get("ELEC_TREND", "1") != "0"  # proyección central = tendencia del recuento
 EPS = 1e-3
 
 CCAA = {"04": "AN", "11": "AN", "14": "AN", "18": "AN", "21": "AN", "23": "AN", "29": "AN", "41": "AN",
@@ -295,6 +297,63 @@ def project(w, ndraws=0):
     return results, split, {"f_nat": f_nat, "r_nat": dict(zip(allf, r_nat.round(4).tolist())), "t_nat": t_nat}
 
 
+# ---------------------------------------------------------------- tendencia del recuento
+# Para cada provincia se toma la evolución del % de cada candidatura a lo largo de las rondas guardadas
+# (raw/live) frente al % de censo escrutado, se ajusta una recta ponderada (más peso a lo más reciente) y se
+# prolonga hasta el 100 % escrutado. Necesita >= TREND_MIN_PTS puntos que cubran >= TREND_MIN_SPAN de censo.
+TREND_MIN_PTS, TREND_MIN_SPAN, TREND_MAX_DELTA = 3, 0.05, 0.12
+
+
+def trend_series():
+    series = defaultdict(list)  # pc -> [(f, {cand: share})]
+    files = sorted(glob.glob(os.path.join(RAW, "live", "*.json")), key=os.path.getmtime)
+    for fn in files:
+        try:
+            with open(fn, encoding="utf-8") as fh:
+                d = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        for pc, P in (d.get("cong") or {}).items():
+            pr = P.get("prov") or {}
+            e = pr.get("e") or {}
+            cn = pr.get("cn") or 0
+            if not cn or not e.get("ce") or not e.get("v"):
+                continue
+            f = e["ce"] / cn
+            sh = {c: v / e["v"] for c, v in (e.get("p") or {}).items()}
+            if series[pc] and abs(series[pc][-1][0] - f) < 1e-6:
+                continue
+            series[pc].append((f, sh))
+    return series
+
+
+def trend_shares(pts):
+    """Recta ponderada share = a + b·f por candidatura y extrapolación a f = 1."""
+    pts = [p for p in pts if p[0] > 0.01]
+    if len(pts) < TREND_MIN_PTS or pts[-1][0] - pts[0][0] < TREND_MIN_SPAN:
+        return None
+    f_now = pts[-1][0]
+    fs = np.array([p[0] for p in pts]); w = fs / fs.max()  # más peso a lo más avanzado
+    out = {}
+    for c in pts[-1][1]:
+        ys = np.array([p[1].get(c, 0.0) for p in pts])
+        W = w.sum(); fm = (w * fs).sum() / W; ym = (w * ys).sum() / W
+        var = (w * (fs - fm) ** 2).sum()
+        b = (w * (fs - fm) * (ys - ym)).sum() / var if var > 0 else 0.0
+        now = pts[-1][1].get(c, 0.0)
+        pred = now + b * (1 - f_now)  # prolonga la recta desde el último dato
+        lim = TREND_MAX_DELTA * (1 - f_now)
+        out[c] = max(min(pred, now + lim), max(now - lim, 0.0))
+    return out
+
+
+TREND = {}
+try:
+    TREND = {pc: t for pc, pts in trend_series().items() if (t := trend_shares(pts))}
+except Exception as _e:  # noqa
+    print(f"tendencia no disponible: {_e}")
+
+
 def seats_of(pc):
     return state["cong"][pc]["prov"].get("k") or SEATS.get(pc, 0)
 
@@ -334,6 +393,13 @@ def run():
         blank = R["projF"][fams.index("BLANK")]
         valid = sum(candv.values()) + blank
         tot_valid_proj += valid
+        tr = TREND.get(pc) if USE_TREND else None
+        if tr:  # sustituye el reparto del modelo por la tendencia del recuento (mismo total de votos válidos)
+            tot = sum(candv.values())
+            msh = {c: v / tot for c, v in candv.items()} if tot else {}
+            sh = {c: tr.get(c, msh.get(c, 0.0)) for c in candv}
+            ssum = sum(sh.values()) or 1.0
+            candv = {c: tot * v / ssum for c, v in sh.items()}
         seats, last = dhondt(candv, S, valid)
         # Monte Carlo: ruido log-normal en el voto restante por familia (común nacional + provincial)
         cands = list(candv)
@@ -430,7 +496,7 @@ def run():
                    "participacion": round(100 * (e.get("t") or 0) / e["ce"], 2) if e.get("ce") else None},
            "turnout_ratio": round(meta["t_nat"], 4), "swing_nat": meta["r_nat"],
            "parties": parties, "bloc": bloc, "provinces": sorted(prov_out, key=lambda x: x["name"] or ""),
-           "sensitivity": sens, "senate": senate, "weights": [round(x * 100) for x in BASE_W], "ndraws": NDRAWS}
+           "sensitivity": sens, "senate": senate, "weights": [round(x * 100) for x in BASE_W], "method": "tendencia" if (USE_TREND and TREND) else "modelo", "trend_provs": len(TREND), "ndraws": NDRAWS}
     out["turnout"] = turnout_projection(meta["f_nat"], out["obs"]["participacion"])
     hist = load(os.path.join(OUT, "history.json"), [])
     snap = {"t": out["updated"], "f": out["escrutado_pct"], "seats": {p["id"]: p["seats"] for p in parties if p["seats"]},

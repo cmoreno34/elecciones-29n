@@ -195,7 +195,7 @@ const short = s => (s || '').replace('COMPROMIS-EUPV-PODEM-ERPV', 'COMPROMÍS').
 function render() {
   const d = NOW.data;
   const up = d.updated ? new Date(d.updated) : null;
-  $('#upd').textContent = `Datos oficiales de ${up ? up.toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'}) : '–'} · ronda ${d.round} · proyección ${d.weights.join('/')}`;
+  $('#upd').textContent = `Datos oficiales de ${up ? up.toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'}) : '–'} · ronda ${d.round} · proyección ${d.method === 'tendencia' ? 'por tendencia del recuento' : 'base ' + d.weights.join('/')}`;
   const stale = up && (Date.now() - up) > 10 * 60000;
   $('#livedot').className = 'dot' + (stale ? ' stale' : '');
   $('#livetxt').textContent = stale ? 'datos con retraso' : 'auto 30 s';
