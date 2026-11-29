@@ -95,7 +95,7 @@ details summary{cursor:pointer;color:var(--ink2)}
   <section class="grid two" style="margin-top:16px">
     <div class="card">
       <h2>Congreso · proyección a final de recuento</h2>
-      <p class="hint">350 escaños · mayoría absoluta 176 · horquilla = intervalo 90% (Monte Carlo)</p>
+      <p class="hint" id="hemihint">350 escaños · mayoría absoluta 176 · horquilla = intervalo 90% (Monte Carlo)</p>
       <svg id="hemi" viewBox="0 0 520 280" style="width:100%;height:auto"></svg>
       <div id="blocbar"></div>
       <div class="legend" id="hemileg"></div>
@@ -201,6 +201,8 @@ function render() {
   $('#k-bloc2').innerHTML = d.escrutado_pct > 0 ? `horquilla ${b.seats_lo}–${b.seats_hi} · P(≥176) ${pct(b.p_majority, 0)} · ahora ${b.obs_seats} · Senado ${b.sen_proj}` : 'esperando primeros datos';
   $('#k-blocp').textContent = d.escrutado_pct > 0 ? pct(b.proj_pct, 1) : '–';
   $('#k-blocp2').textContent = d.escrutado_pct > 0 ? `escrutado ${pct(b.obs_pct, 1)}` : '';
+  $('#hemihint').innerHTML = d.escrutado_pct > 0 ? '350 escaños · mayoría absoluta 176 · horquilla = intervalo 90% (Monte Carlo)'
+    : '<span class="warn">Aún sin escrutinio: se muestra la base histórica 70/20/10 aplicada al censo, no una previsión. La proyección arranca con los primeros datos (≈20:30).</span>';
   hemicycle(); partyTable(); drawMap(); provDetail(); evo(); senate(); sens();
 }
 
