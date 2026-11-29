@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Elecciones 29N · Proyección</title>
+<meta name="description" content="Escrutinio en directo y proyección de escaños por circunscripción de las elecciones generales del 29 de noviembre de 2026">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f7f9;--card:#ffffff;--ink:#14171c;--ink2:#4b5563;--muted:#8a93a0;--line:#e3e6eb;--grid:#eef0f3;--accent:#1f5eff;--warn:#b45309;--chip:#f0f2f5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1216;--card:#171b21;--ink:#eef1f5;--ink2:#b6bec9;--muted:#7d8794;--line:#2a3038;--grid:#20252c;--accent:#7aa2ff;--warn:#f59e0b;--chip:#222831}}
+:root[data-theme="dark"]{--bg:#0f1216;--card:#171b21;--ink:#eef1f5;--ink2:#b6bec9;--muted:#7d8794;--line:#2a3038;--grid:#20252c;--accent:#7aa2ff;--warn:#f59e0b;--chip:#222831}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0}
+h1{font-size:18px;margin:0;font-weight:700;letter-spacing:-.01em}
+.sub{color:var(--ink2);font-size:13px}
+.sp{flex:1}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2)}
+.dot{width:8px;height:8px;border-radius:50%;background:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.2)}
+.dot.stale{background:var(--warn);box-shadow:0 0 0 3px rgba(245,158,11,.2)}
+.bar{height:4px;background:var(--grid);border-radius:2px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent)}
+main{padding:16px 0 48px}
+.grid{display:grid;gap:16px}
+.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.two{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.card h2{font-size:14px;margin:0 0 2px;font-weight:600}
+.card .hint{color:var(--muted);font-size:12px;margin:0 0 12px}
+.kpi .lab{color:var(--ink2);font-size:12px}
+.kpi .val{font-size:28px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi .det{color:var(--muted);font-size:12px}
+.bloc .val{color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:500;color:var(--ink2);font-size:12px}
+th:first-child,td:first-child{text-align:left}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.tscroll{overflow-x:auto}
+.rng{color:var(--muted);font-size:12px}
+.big{font-weight:700}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chip{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;color:var(--ink2)}
+.chip.on{border-color:var(--accent);color:var(--ink)}
+#tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 6px 24px rgba(0,0,0,.15);display:none;z-index:20;max-width:280px}
+.tilemap{width:100%;height:auto;display:block}
+.tile{cursor:pointer}
+.tile rect{stroke:var(--card);stroke-width:2}
+.tile.sel rect{stroke:var(--ink);stroke-width:2.5}
+.tile text{font-size:10px;font-weight:600;pointer-events:none;fill:#fff;paint-order:stroke;stroke:rgba(0,0,0,.35);stroke-width:2px}
+.prov-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.prov-head h3{margin:0;font-size:16px}
+.note{color:var(--ink2);font-size:13px}
+.note p{margin:.4em 0}
+.warn{color:var(--warn)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin-top:8px}
+.hbar{display:flex;height:22px;border-radius:4px;overflow:hidden;gap:2px;background:var(--card)}
+.hbar>div{height:100%}
+.maj{position:relative;margin-top:4px;height:14px;font-size:11px;color:var(--muted)}
+.maj span{position:absolute;transform:translateX(-50%)}
+svg text{fill:var(--ink)}
+.axis text{fill:var(--muted);font-size:11px}
+.axis line,.gridl{stroke:var(--grid)}
+details summary{cursor:pointer;color:var(--ink2)}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <div><h1>Elecciones generales 29N · escrutinio y proyección</h1>
+      <div class="sub" id="upd">Cargando…</div></div>
+    <div class="sp"></div>
+    <span class="live"><span class="dot" id="livedot"></span><span id="livetxt">auto 60 s</span></span>
+    <button id="refresh" title="Recargar datos ahora">↻ Refrescar</button>
+    <button id="theme" title="Cambiar tema">◐</button>
+  </div>
+  <div class="bar" style="margin-bottom:10px"><i id="progbar" style="width:0%"></i></div>
+</div></header>
+
+<main class="wrap">
+  <section class="grid kpis">
+    <div class="card kpi"><div class="lab">Escrutado (censo)</div><div class="val" id="k-esc">–</div><div class="det" id="k-esc2"></div></div>
+    <div class="card kpi"><div class="lab">Participación</div><div class="val" id="k-part">–</div><div class="det" id="k-part2"></div></div>
+    <div class="card kpi bloc"><div class="lab">PP + VOX · escaños proyectados</div><div class="val" id="k-bloc">–</div><div class="det" id="k-bloc2"></div></div>
+    <div class="card kpi bloc"><div class="lab">PP + VOX · % voto proyectado</div><div class="val" id="k-blocp">–</div><div class="det" id="k-blocp2"></div></div>
+  </section>
+
+  <section class="grid two" style="margin-top:16px">
+    <div class="card">
+      <h2>Congreso · proyección a final de recuento</h2>
+      <p class="hint">350 escaños · mayoría absoluta 176 · horquilla = intervalo 90% (Monte Carlo)</p>
+      <svg id="hemi" viewBox="0 0 520 280" style="width:100%;height:auto"></svg>
+      <div id="blocbar"></div>
+      <div class="legend" id="hemileg"></div>
+    </div>
+    <div class="card">
+      <h2>Resultados por partido</h2>
+      <p class="hint">Escrutado = lo contado ahora; Proy. = estimación a final de recuento</p>
+      <div class="tscroll"><table id="ptab"></table></div>
+    </div>
+  </section>
+
+  <section class="grid two" style="margin-top:16px">
+    <div class="card">
+      <h2>Circunscripciones</h2>
+      <p class="hint">Color = partido más votado en la proyección · intensidad = % escrutado · pulsa una provincia</p>
+      <div class="chips" id="mapmode"></div>
+      <svg id="map" class="tilemap" viewBox="0 0 520 470"></svg>
+    </div>
+    <div class="card" id="provcard">
+      <div class="prov-head"><h3 id="pv-name">Selecciona una provincia</h3><span class="sub" id="pv-sub"></span></div>
+      <div id="pv-body" class="note"><p>Pulsa una casilla del mapa para ver el voto escrutado, la proyección y quién se juega el último escaño.</p></div>
+    </div>
+  </section>
+
+  <section class="grid two" style="margin-top:16px">
+    <div class="card">
+      <h2>Evolución de la proyección</h2>
+      <p class="hint">Escaños proyectados según avanza el escrutinio (eje x: % escrutado)</p>
+      <svg id="evo" viewBox="0 0 560 260" style="width:100%;height:auto"></svg>
+      <div class="legend" id="evoleg"></div>
+    </div>
+    <div class="card">
+      <h2>Senado · proyección (208 + Formentera = 209 electos)</h2>
+      <p class="hint">Voto por candidato; se proyecta con el factor de cada familia en el Congreso de la provincia</p>
+      <div id="senbar"></div>
+      <div class="tscroll" style="margin-top:12px"><table id="stab"></table></div>
+      <details style="margin-top:10px"><summary>Senadores por circunscripción</summary><div class="tscroll"><table id="scirc"></table></div></details>
+    </div>
+  </section>
+
+  <section class="grid two" style="margin-top:16px">
+    <div class="card">
+      <h2>Sensibilidad a los pesos históricos</h2>
+      <p class="hint">Escaños (Congreso) según el peso de 2023 / 2019-N / 2019-A en la base municipal</p>
+      <div class="tscroll"><table id="sens"></table></div>
+    </div>
+    <div class="card note">
+      <h2>Cómo se proyecta</h2>
+      <p><b>Datos:</b> escrutinio provisional oficial del Ministerio del Interior, municipio a municipio, y resultados de 2023 y 2019 (abril y noviembre).</p>
+      <p><b>Base:</b> para cada municipio, el voto esperado de cada familia política = 70% 2023 + 20% 2019-N + 10% 2019-A.</p>
+      <p><b>Swing:</b> en lo ya contado se compara el voto real con el esperado <i>en esos mismos municipios</i>. Así se corrige que primero se cuenten pueblos pequeños y las ciudades lleguen tarde. El swing de cada provincia se apoya en el de su comunidad y en el nacional mientras hay poco escrutado, lo que permite estimar ya con un 1-5%.</p>
+      <p><b>Lo que falta:</b> base del municipio × swing, con la participación también corregida; los municipios a medio contar mezclan su propio voto.</p>
+      <p><b>Escaños:</b> D'Hondt con umbral del 3% en cada circunscripción. Horquillas con 400 simulaciones. Senado: 3+1 por provincia según votos de candidatos.</p>
+      <p class="warn">Proyección propia, no oficial. Proyecta el escrutinio provisional (sin voto CERA, que se suma en el definitivo).</p>
+    </div>
+  </section>
+</main>
+<div id="tip"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const fmt = n => n == null ? '–' : Number(n).toLocaleString('es-ES');
+const pct = (n, d = 1) => n == null ? '–' : Number(n).toLocaleString('es-ES', {minimumFractionDigits: d, maximumFractionDigits: d}) + '%';
+const IDEO = {IZQ: 1, BILDU: 2, ERC: 3, BNG: 4, PSOE: 5, PNV: 6, JUNTS: 7, CC: 8, EXISTE: 8.5, PACMA: 8.7, OTH: 9, PP: 10, VOX: 11, SALF: 12};
+const NOW = {data: null, hist: [], sel: null, mapmode: 'winner'};
+const tip = $('#tip');
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = 'block'; const x = Math.min(e.clientX + 14, innerWidth - 290); tip.style.left = x + 'px'; tip.style.top = (e.clientY + 14) + 'px'; }
+function hideTip() { tip.style.display = 'none'; }
+
+// ---------- theme
+(() => { try { const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {} })();
+$('#theme').onclick = () => { const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); const n = cur === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = n; try { localStorage.setItem('theme', n) } catch (e) {} };
+
+// ---------- data
+async function load() {
+  try {
+    const t = Date.now();
+    const [d, h] = await Promise.all([fetch('data/latest.json?t=' + t).then(r => r.json()), fetch('data/history.json?t=' + t).then(r => r.ok ? r.json() : []).catch(() => [])]);
+    NOW.data = d; NOW.hist = h; render();
+  } catch (e) { $('#upd').textContent = 'Sin datos todavía (' + e.message + ')'; }
+}
+$('#refresh').onclick = load;
+setInterval(load, 60000);
+load();
+
+const partyById = id => NOW.data.parties.find(p => p.id === id) || {siglas: id, color: '#9aa3ae'};
+const short = s => (s || '').replace('COMPROMIS-EUPV-PODEM-ERPV', 'COMPROMÍS').replace('NC-BC, PODEMOS, IU, SUMAR', 'NC-BC+').replace('COMUNS-FRONT AMPLI', 'COMUNS').replace('FRENTE AMPLIO-FRONTE AMPLA', 'FA Galicia');
+
+function render() {
+  const d = NOW.data;
+  const up = d.updated ? new Date(d.updated) : null;
+  $('#upd').textContent = `Datos oficiales de ${up ? up.toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'}) : '–'} · ronda ${d.round} · proyección ${d.weights.join('/')}`;
+  const stale = up && (Date.now() - up) > 10 * 60000;
+  $('#livedot').className = 'dot' + (stale ? ' stale' : '');
+  $('#livetxt').textContent = stale ? 'datos con retraso' : 'auto 60 s';
+  $('#progbar').style.width = d.escrutado_pct + '%';
+  $('#k-esc').textContent = pct(d.escrutado_pct, 2);
+  $('#k-esc2').textContent = `mesas ${pct(d.mesas_pct, 1)}`;
+  $('#k-part').textContent = d.obs.participacion ? pct(d.obs.participacion, 2) : '–';
+  $('#k-part2').textContent = `${fmt(d.obs.votantes)} votantes escrutados`;
+  const b = d.bloc;
+  $('#k-bloc').textContent = d.escrutado_pct > 0 ? b.seats : '–';
+  $('#k-bloc2').innerHTML = d.escrutado_pct > 0 ? `horquilla ${b.seats_lo}–${b.seats_hi} · P(≥176) ${pct(b.p_majority, 0)} · ahora ${b.obs_seats} · Senado ${b.sen_proj}` : 'esperando primeros datos';
+  $('#k-blocp').textContent = d.escrutado_pct > 0 ? pct(b.proj_pct, 1) : '–';
+  $('#k-blocp2').textContent = d.escrutado_pct > 0 ? `escrutado ${pct(b.obs_pct, 1)}` : '';
+  hemicycle(); partyTable(); drawMap(); provDetail(); evo(); senate(); sens();
+}
+
+function ordered(list) {
+  return [...list].sort((a, b) => (IDEO[a.fam] ?? 9) - (IDEO[b.fam] ?? 9) || b.seats - a.seats);
+}
+
+function hemicycle() {
+  const d = NOW.data, svg = $('#hemi');
+  const parties = ordered(d.parties.filter(p => p.seats > 0));
+  const N = 350, rows = 11, R0 = 100, R1 = 248, cx = 260, cy = 262;
+  const pts = [];
+  const tot = Array.from({length: rows}, (_, i) => R0 + (R1 - R0) * i / (rows - 1)).reduce((s, r) => s + r, 0);
+  let left = N;
+  for (let i = 0; i < rows; i++) {
+    const r = R0 + (R1 - R0) * i / (rows - 1);
+    let n = i === rows - 1 ? left : Math.round(N * r / tot); left -= n;
+    for (let j = 0; j < n; j++) { const a = Math.PI * (1 - j / (n - 1 || 1)); pts.push({x: cx + r * Math.cos(a), y: cy - r * Math.sin(a), a}); }
+  }
+  pts.sort((p, q) => q.a - p.a);
+  const seatParty = []; parties.forEach(p => { for (let i = 0; i < p.seats; i++) seatParty.push(p); });
+  let h = '';
+  pts.forEach((p, i) => { const pa = seatParty[i]; h += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5.8" fill="${pa ? pa.color : 'var(--grid)'}" data-id="${pa ? pa.id : ''}"/>`; });
+  h += `<text x="260" y="238" text-anchor="middle" font-size="34" font-weight="700">${d.escrutado_pct > 0 ? d.bloc.seats : '–'}</text><text x="260" y="258" text-anchor="middle" font-size="12" style="fill:var(--ink2)">PP + VOX (176 = mayoría)</text>`;
+  svg.innerHTML = h;
+  svg.onmousemove = e => { const id = e.target.dataset?.id; if (!id) return hideTip(); const p = partyById(id); showTip(e, `<b>${p.siglas}</b><br>${p.seats} escaños proy. (${p.seats_lo}–${p.seats_hi})<br>${pct(p.proj_pct)} voto proy.`); };
+  svg.onmouseleave = hideTip;
+  // barra apilada del bloque
+  const tot2 = 350; let bar = '<div class="hbar">';
+  parties.forEach(p => { bar += `<div style="width:${100 * p.seats / tot2}%;background:${p.color}" title="${p.siglas} ${p.seats}"></div>`; });
+  bar += '</div><div class="maj"><span style="left:50.3%">│176</span></div>';
+  $('#blocbar').innerHTML = bar;
+  $('#hemileg').innerHTML = parties.map(p => `<span><span class="sw" style="background:${p.color}"></span>${short(p.siglas)} <b>${p.seats}</b></span>`).join('');
+}
+
+function partyTable() {
+  const d = NOW.data;
+  const rows = d.parties.filter(p => p.seats > 0 || p.proj_pct >= 0.8 || p.obs_seats > 0).slice(0, 18);
+  let h = '<thead><tr><th>Partido</th><th>% escr.</th><th>% proy.</th><th>Esc. ahora</th><th>Esc. proy.</th><th>Senado proy.</th></tr></thead><tbody>';
+  rows.forEach(p => {
+    h += `<tr><td><span class="sw" style="background:${p.color}"></span>${short(p.siglas)}</td><td>${pct(p.obs_pct)}</td><td class="big">${pct(p.proj_pct)}</td><td>${p.obs_seats}</td><td><span class="big">${p.seats}</span> <span class="rng">${p.seats_lo}–${p.seats_hi}</span></td><td>${p.sen_proj || 0}</td></tr>`;
+  });
+  const b = d.bloc;
+  h += `<tr style="border-top:2px solid var(--ink2)"><td><b>PP + VOX</b></td><td>${pct(b.obs_pct)}</td><td class="big">${pct(b.proj_pct)}</td><td>${b.obs_seats}</td><td><span class="big">${b.seats}</span> <span class="rng">${b.seats_lo}–${b.seats_hi}</span></td><td>${b.sen_proj}</td></tr>`;
+  $('#ptab').innerHTML = h + '</tbody>';
+}
+
+// ---------- mapa de casillas
+const GRID = {'15':[0,0],'27':[1,0],'33':[2,0],'39':[3,0],'48':[4,0],'20':[5,0],'31':[6,0],'22':[7,0],'25':[8,0],'17':[9,0],
+ '36':[0,1],'32':[1,1],'24':[2,1],'34':[3,1],'09':[4,1],'01':[5,1],'26':[6,1],'50':[7,1],'43':[8,1],'08':[9,1],
+ '49':[1,2],'47':[2,2],'40':[3,2],'42':[4,2],'44':[5,2],'12':[6,2],
+ '37':[1,3],'05':[2,3],'28':[3,3],'19':[4,3],'16':[5,3],'46':[6,3],'07':[8,3],
+ '10':[1,4],'45':[2,4],'13':[3,4],'02':[4,4],'30':[5,4],'03':[6,4],
+ '06':[1,5],'14':[2,5],'23':[3,5],'18':[4,5],'04':[5,5],
+ '21':[1,6],'41':[2,6],'29':[3,6],'11':[2,7],'51':[3,7],'52':[5,7],'38':[7,6],'35':[8,6]};
+const ABBR = {'15':'COR','27':'LUG','33':'AST','39':'CAN','48':'BIZ','20':'GIP','31':'NAV','22':'HUE','25':'LLE','17':'GIR','36':'PON','32':'OUR','24':'LEO','34':'PAL','09':'BUR','01':'ALA','26':'RIO','50':'ZAR','43':'TAR','08':'BCN','49':'ZAM','47':'VLL','40':'SEG','42':'SOR','44':'TER','12':'CAS','37':'SAL','05':'AVI','28':'MAD','19':'GUA','16':'CUE','46':'VAL','07':'BAL','10':'CAC','45':'TOL','13':'CRE','02':'ALB','30':'MUR','03':'ALI','06':'BAD','14':'COR','23':'JAE','18':'GRA','04':'ALM','21':'HUE','41':'SEV','29':'MAL','11':'CAD','51':'CEU','52':'MEL','38':'TFE','35':'LPA'};
+const MODES = [['winner', 'Más votado'], ['bloc', 'PP+VOX vs resto (escaños)'], ['last', 'Último escaño ajustado']];
+function drawMap() {
+  const d = NOW.data, svg = $('#map'), S = 50, G = 4, ox = 8, oy = 8;
+  $('#mapmode').innerHTML = MODES.map(([k, l]) => `<span class="chip ${NOW.mapmode === k ? 'on' : ''}" data-k="${k}">${l}</span>`).join('');
+  document.querySelectorAll('#mapmode .chip').forEach(c => c.onclick = () => { NOW.mapmode = c.dataset.k; drawMap(); });
+  const bloc = new Set(d.bloc.ids);
+  let h = '';
+  for (const p of d.provinces) {
+    const g = GRID[p.code]; if (!g) continue;
+    const x = ox + g[0] * (S + G), y = oy + g[1] * (S + G);
+    const w = p.parties[0];
+    let fill = w ? w.color : 'var(--grid)', op = 0.35 + 0.65 * Math.min(1, (p.f || 0) / 100 + (d.escrutado_pct > 0 ? 0.25 : 0)), label2 = p.seats;
+    if (NOW.mapmode === 'bloc') { const bs = p.parties.filter(x => bloc.has(x.id)).reduce((s, x) => s + x.seats, 0); const share = p.seats ? bs / p.seats : 0; fill = share > 0.5 ? '#0556a1' : share === 0.5 ? '#8a93a0' : '#e11318'; op = 0.25 + 0.75 * Math.abs(share - 0.5) * 2; label2 = `${bs}/${p.seats}`; }
+    if (NOW.mapmode === 'last') { const v = p.last_seat?.votes_needed; const tight = v != null ? Math.max(0, 1 - Math.log10(Math.max(v, 10)) / 5) : 0; fill = p.last_seat ? partyById(p.last_seat.next).color : 'var(--grid)'; op = 0.15 + 0.85 * tight; label2 = v != null ? (v >= 1000 ? Math.round(v / 1000) + 'k' : v) : ''; }
+    h += `<g class="tile ${NOW.sel === p.code ? 'sel' : ''}" data-c="${p.code}"><rect x="${x}" y="${y}" width="${S}" height="${S}" rx="6" fill="${fill}" fill-opacity="${op.toFixed(2)}"/>` +
+      `<text x="${x + 6}" y="${y + 16}">${ABBR[p.code] || p.code}</text><text x="${x + 6}" y="${y + 42}" style="font-weight:500;font-size:11px">${label2}</text></g>`;
+  }
+  h += `<text x="${ox + 7 * (S + G)}" y="${oy + 6 * (S + G) - 6}" style="fill:var(--muted);font-size:11px">Canarias</text>`;
+  svg.innerHTML = h;
+  svg.querySelectorAll('.tile').forEach(t => {
+    t.onclick = () => { NOW.sel = t.dataset.c; drawMap(); provDetail(); if (innerWidth < 900) $('#provcard').scrollIntoView({behavior: 'smooth'}); };
+    t.onmousemove = e => { const p = d.provinces.find(x => x.code === t.dataset.c); showTip(e, `<b>${p.name}</b> · ${p.seats} escaños · ${pct(p.f)} escrutado<br>` + p.parties.filter(x => x.seats).map(x => `${short(x.siglas)} ${x.seats}`).join(' · ') + (p.last_seat ? `<br><span style="color:var(--muted)">último: ${partyById(p.last_seat.last).siglas}, a ${fmt(p.last_seat.votes_needed)} votos de ${partyById(p.last_seat.next).siglas}</span>` : '')); };
+    t.onmouseleave = hideTip;
+  });
+}
+
+function provDetail() {
+  const d = NOW.data; if (!NOW.sel) return;
+  const p = d.provinces.find(x => x.code === NOW.sel); if (!p) return;
+  $('#pv-name').textContent = p.name;
+  $('#pv-sub').textContent = `${p.seats} escaños · ${pct(p.f, 2)} escrutado`;
+  const mx = Math.max(...p.parties.map(x => Math.max(x.proj_pct, x.obs_pct)), 1);
+  let h = '<div class="tscroll"><table><thead><tr><th>Candidatura</th><th>% escr.</th><th>% proy.</th><th style="min-width:110px"></th><th>Esc. ahora</th><th>Esc. proy.</th></tr></thead><tbody>';
+  p.parties.forEach(x => {
+    h += `<tr><td><span class="sw" style="background:${x.color}"></span>${short(x.siglas)}</td><td>${pct(x.obs_pct)}</td><td class="big">${pct(x.proj_pct)}</td>` +
+      `<td><svg width="110" height="10"><rect x="0" y="1" width="${110 * x.obs_pct / mx}" height="3" rx="1.5" fill="${x.color}" opacity=".45"/><rect x="0" y="6" width="${110 * x.proj_pct / mx}" height="4" rx="2" fill="${x.color}"/></svg></td>` +
+      `<td>${x.obs_seats}</td><td class="big">${x.seats}</td></tr>`;
+  });
+  h += '</tbody></table></div><p class="rng">Barra fina = escrutado · barra gruesa = proyección · umbral 3%</p>';
+  if (p.last_seat) h += `<p><b>Último escaño:</b> ${partyById(p.last_seat.last).siglas}. A ${partyById(p.last_seat.next).siglas} le faltarían ~${fmt(p.last_seat.votes_needed)} votos para quitárselo.</p>`;
+  const sc = d.senate.circs.filter(c => c.prov === p.code);
+  sc.forEach(c => { h += `<p><b>Senado ${c.name}:</b> ` + c.elected.map(e => `${short(e.siglas)} (${e.name})`).join(', ') + (c.first_out ? ` · primer no electo: ${short(c.first_out.siglas)} a ${fmt(c.margin)} votos` : '') + '</p>'; });
+  $('#pv-body').innerHTML = h;
+}
+
+function evo() {
+  const H = NOW.hist.filter(x => x.f > 0), svg = $('#evo');
+  if (H.length < 1) { svg.innerHTML = '<text x="20" y="40" style="fill:var(--muted)">La evolución aparece cuando lleguen datos del escrutinio.</text>'; $('#evoleg').innerHTML = ''; return; }
+  const top = NOW.data.parties.filter(p => p.seats >= 5).slice(0, 6).map(p => p.id);
+  const W = 560, Hh = 260, L = 34, R = 50, T = 10, B = 28;
+  const maxS = Math.max(180, ...H.map(h => h.bloc || 0)) + 5;
+  const x = f => L + (W - L - R) * f / 100, y = s => T + (Hh - T - B) * (1 - s / maxS);
+  let g = '<g class="axis">';
+  for (let s = 0; s <= maxS; s += 50) g += `<line x1="${L}" x2="${W - R}" y1="${y(s)}" y2="${y(s)}" class="gridl"/><text x="${L - 6}" y="${y(s) + 4}" text-anchor="end">${s}</text>`;
+  for (let f = 0; f <= 100; f += 25) g += `<text x="${x(f)}" y="${Hh - 8}" text-anchor="middle">${f}%</text>`;
+  g += `<line x1="${L}" x2="${W - R}" y1="${y(176)}" y2="${y(176)}" stroke="var(--muted)" stroke-dasharray="4 4"/><text x="${W - R + 4}" y="${y(176) + 4}" style="fill:var(--muted);font-size:11px">176</text></g>`;
+  const series = [...top.map(id => ({id, col: partyById(id).color, name: short(partyById(id).siglas), v: h => h.seats[id] || 0})), {id: 'bloc', col: 'var(--ink)', name: 'PP+VOX', v: h => h.bloc, dash: '5 3'}];
+  series.forEach(s => {
+    const d = H.map((h, i) => `${i ? 'L' : 'M'}${x(h.f).toFixed(1)},${y(s.v(h)).toFixed(1)}`).join('');
+    g += `<path d="${d}" fill="none" stroke="${s.col}" stroke-width="2" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''}/>`;
+    const last = H[H.length - 1]; g += `<circle cx="${x(last.f)}" cy="${y(s.v(last))}" r="4" fill="${s.col}" stroke="var(--card)" stroke-width="2"/>`;
+  });
+  g += `<line id="cross" x1="0" x2="0" y1="${T}" y2="${Hh - B}" stroke="var(--muted)" visibility="hidden"/><rect x="${L}" y="${T}" width="${W - L - R}" height="${Hh - T - B}" fill="transparent" id="evohit"/>`;
+  svg.innerHTML = g;
+  $('#evoleg').innerHTML = series.map(s => `<span><span class="sw" style="background:${s.col}"></span>${s.name}</span>`).join('');
+  const hit = $('#evohit'), cross = $('#cross');
+  hit.onmousemove = e => { const r = svg.getBoundingClientRect(); const fx = ((e.clientX - r.left) * W / r.width - L) / (W - L - R) * 100; let best = H[0]; H.forEach(h => { if (Math.abs(h.f - fx) < Math.abs(best.f - fx)) best = h; }); cross.setAttribute('x1', x(best.f)); cross.setAttribute('x2', x(best.f)); cross.setAttribute('visibility', 'visible'); showTip(e, `<b>${pct(best.f, 1)} escrutado</b> · ${new Date(best.t).toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'})}<br>` + series.map(s => `${s.name}: ${s.v(best)}`).join('<br>')); };
+  hit.onmouseleave = () => { hideTip(); cross.setAttribute('visibility', 'hidden'); };
+}
+
+function senate() {
+  const d = NOW.data, s = d.senate;
+  const rows = Object.entries(s.by_party).map(([id, n]) => ({id, n, o: s.obs_by_party[id] || 0, p: partyById(id)})).sort((a, b) => b.n - a.n);
+  const tot = s.total || 1;
+  $('#senbar').innerHTML = '<div class="hbar">' + ordered(rows.map(r => ({...r, fam: r.p.fam, seats: r.n}))).map(r => `<div style="width:${100 * r.n / tot}%;background:${r.p.color || '#9aa3ae'}" title="${r.p.siglas} ${r.n}"></div>`).join('') + `</div><div class="maj"><span style="left:50.2%">│105</span></div>`;
+  let h = '<thead><tr><th>Partido / lista</th><th>Electos ahora</th><th>Proyección</th></tr></thead><tbody>';
+  rows.forEach(r => { h += `<tr><td><span class="sw" style="background:${r.p.color || '#9aa3ae'}"></span>${short(r.p.siglas)}${r.p.fam === 'PSOE' ? ' <span class="rng">(incl. Senado de Progreso)</span>' : ''}</td><td>${r.o}</td><td class="big">${r.n}</td></tr>`; });
+  const b = d.bloc; h += `<tr style="border-top:2px solid var(--ink2)"><td><b>PP + VOX</b></td><td>${b.sen_obs}</td><td class="big">${b.sen_proj}</td></tr>`;
+  $('#stab').innerHTML = h + `</tbody>`;
+  let c = '<thead><tr><th>Circunscripción</th><th>Escr.</th><th>Electos proyectados</th><th>Margen</th></tr></thead><tbody>';
+  [...s.circs].sort((a, b) => (a.margin ?? 1e12) - (b.margin ?? 1e12)).forEach(x => { c += `<tr><td>${x.name}</td><td>${pct(x.f, 0)}</td><td style="text-align:left">${Object.entries(x.result).map(([id, n]) => `<span class="sw" style="background:${partyById(id).color}"></span>${short(partyById(id).siglas)} ${n}`).join(' &nbsp;')}</td><td>${fmt(x.margin)}</td></tr>`; });
+  $('#scirc').innerHTML = c + '</tbody>';
+}
+
+function sens() {
+  const d = NOW.data;
+  const ids = d.parties.filter(p => p.seats >= 3).slice(0, 9).map(p => p.id);
+  let h = '<thead><tr><th>Pesos 23/19N/19A</th>' + ids.map(id => `<th><span class="sw" style="background:${partyById(id).color}"></span>${short(partyById(id).siglas)}</th>`).join('') + '<th>PP+VOX</th></tr></thead><tbody>';
+  d.sensitivity.forEach((s, i) => { const bl = d.bloc.ids.reduce((a, id) => a + (s.seats[id] || 0), 0); h += `<tr${i === 0 ? ' style="font-weight:700"' : ''}><td>${s.w.join(' / ')}</td>` + ids.map(id => `<td>${s.seats[id] || 0}</td>`).join('') + `<td>${bl}</td></tr>`; });
+  $('#sens').innerHTML = h + '</tbody>';
+}
+</script>
+</body>
+</html>

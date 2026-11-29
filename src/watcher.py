@@ -1,0 +1,128 @@
+"""Vigila la carpeta Descargas: recoge las rondas que deja el colector del navegador,
+las fusiona en raw/state.json, ejecuta la proyección y publica en GitHub."""
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RAW = os.path.join(ROOT, "raw")
+LIVE = os.path.join(RAW, "live")
+DL = os.path.join(os.path.expanduser("~"), "Downloads")
+os.makedirs(LIVE, exist_ok=True)
+STATE = os.path.join(RAW, "state.json")
+NO_PUSH = "--no-push" in sys.argv
+
+
+def log(m):
+    line = time.strftime("%H:%M:%S ") + m
+    print(line, flush=True)
+    with open(os.path.join(RAW, "watcher.log"), "a", encoding="utf-8") as f:
+        f.write(line + "\n")
+
+
+def sniff(path):
+    try:
+        with open(path, "rb") as f:
+            head = f.read(40)
+        if head.startswith(b'{"__elec29n":1'):
+            return "round"
+        if head.startswith(b'{"__elec29n_static":1'):
+            return "static"
+    except OSError:
+        pass
+    return None
+
+
+def merge_unit(old, new):
+    if old and "a" in old and "a" not in new:
+        new["a"] = old["a"]
+    return new
+
+
+def merge(state, rd):
+    state = state or {"cong": {}, "sen": {}}
+    state["ts"] = rd["ts"]
+    state["round"] = rd["round"]
+    if rd.get("nat"):
+        state["nat"] = merge_unit(state.get("nat"), rd["nat"])
+    for pc, P in rd["cong"].items():
+        oldP = state["cong"].get(pc)
+        oldm = {m["c"]: m for m in (oldP or {}).get("munis", [])}
+        P["prov"] = merge_unit((oldP or {}).get("prov"), P["prov"])
+        P["munis"] = [merge_unit(oldm.get(m["c"]), m) for m in P["munis"]]
+        state["cong"][pc] = P
+    for k, u in rd["sen"].items():
+        state["sen"][k] = merge_unit(state["sen"].get(k), u)
+    return state
+
+
+def process(path):
+    kind = sniff(path)
+    if kind == "static":
+        shutil.move(path, os.path.join(RAW, "static.json"))
+        log("static.json actualizado")
+        return False
+    with open(path, encoding="utf-8") as f:
+        rd = json.load(f)
+    dest = os.path.join(LIVE, f"round_{rd['round']:04d}_{rd['ts'].replace(':', '')}.json")
+    shutil.move(path, dest)
+    try:
+        with open(STATE, encoding="utf-8") as f:
+            state = json.load(f)
+    except FileNotFoundError:
+        state = None
+    if state is None and not rd.get("withBase"):
+        log("ronda sin base y sin estado previo: se ignora (reinicia el colector)")
+        return False
+    state = merge(state, rd)
+    with open(STATE + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(state, f)
+    os.replace(STATE + ".tmp", STATE)
+    log(f"ronda {rd['round']} fusionada ({len(rd['cong'])} prov. Congreso)")
+    return True
+
+
+def publish():
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "src", "project.py")], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    log(f"proyección rc={r.returncode} {r.stdout.strip()[-300:]} {r.stderr.strip()[-1500:]}")
+    if r.returncode != 0 or NO_PUSH:
+        return
+    cmds = [["git", "add", "docs"], ["git", "commit", "-q", "-m", f"datos {time.strftime('%H:%M:%S')}"], ["git", "push", "-q"]]
+    for c in cmds:
+        rr = subprocess.run(c, cwd=ROOT, capture_output=True, text=True)
+        if rr.returncode != 0 and c[1] != "commit":
+            log(f"{' '.join(c)} rc={rr.returncode} {rr.stderr.strip()[-300:]}")
+    log("publicado")
+
+
+if __name__ == "__main__":
+    log("watcher arrancado")
+    seen_bad = set()
+    while True:
+        changed = False
+        cands = sorted(glob.glob(os.path.join(DL, "*")), key=os.path.getmtime)
+        for p in cands:
+            if p in seen_bad or not os.path.isfile(p):
+                continue
+            if time.time() - os.path.getmtime(p) > 6 * 3600 or os.path.getsize(p) < 30:
+                continue
+            k = sniff(p)
+            if not k:
+                seen_bad.add(p)
+                continue
+            # espera a que el fichero esté completo
+            s1 = os.path.getsize(p); time.sleep(1.0)
+            if os.path.getsize(p) != s1:
+                continue
+            try:
+                changed |= process(p)
+            except Exception as e:  # noqa
+                log(f"error procesando {p}: {e}")
+                seen_bad.add(p)
+        if changed:
+            publish()
+        time.sleep(5)
