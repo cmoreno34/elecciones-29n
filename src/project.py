@@ -420,6 +420,7 @@ def run():
            "turnout_ratio": round(meta["t_nat"], 4), "swing_nat": meta["r_nat"],
            "parties": parties, "bloc": bloc, "provinces": sorted(prov_out, key=lambda x: x["name"] or ""),
            "sensitivity": sens, "senate": senate, "weights": [70, 20, 10], "ndraws": NDRAWS}
+    out["turnout"] = turnout_projection(meta["f_nat"], out["obs"]["participacion"])
     hist = load(os.path.join(OUT, "history.json"), [])
     snap = {"t": out["updated"], "f": out["escrutado_pct"], "seats": {p["id"]: p["seats"] for p in parties if p["seats"]},
             "pct": {p["id"]: p["proj_pct"] for p in parties if p["proj_pct"] >= 1}, "bloc": bloc["seats"], "bloc_pct": bloc["proj_pct"]}
@@ -431,6 +432,64 @@ def run():
         json.dump(out, f, ensure_ascii=False)
     print(f"ok {time.time()-t0:.1f}s escrutado {out['escrutado_pct']}%  " +
           " ".join(f"{p['siglas']}:{p['seats']}" for p in parties[:8]) + f"  bloque PP+VOX {bloc['seats']} ({bloc['proj_pct']}%)")
+
+
+# ---------------------------------------------------------------- participación
+# Tras el último avance oficial, una fracción k de los electores que aún no habían votado acaba votando.
+# Referencia histórica a las 18:00: k ≈ 0,30–0,38 (central 0,34). 2023 (julio, voto por correo récord, que no
+# entra en los avances) da k más alto, así que de 2023 solo se toma el patrón relativo entre provincias.
+TURN_K18 = (0.30, 0.34, 0.38)
+
+
+def _k23(u, hora):
+    row = next((a for a in u.get("av") or [] if a[0] == hora), None)
+    f23 = u.get("f23")
+    if not row or row[3] is None or not f23 or row[3] >= 100:
+        return None
+    return (f23 - row[3]) / (100 - row[3])
+
+
+def _turn_unit(u, knat23, obs_part, f_obs):
+    rows = [a for a in u.get("av") or [] if a[1] is not None and (a[2] or 0) >= 95]
+    if not rows:
+        return None
+    h, p, _, p23 = rows[-1]
+    k23 = _k23(u, h)
+    if h == "18:00":
+        rel = min(max(k23 / knat23, 0.7), 1.3) if k23 and knat23 else 1.0
+        ks = [k * rel for k in TURN_K18]
+    else:  # solo hay avance de mediodía: conversión de 2023 a esa hora, ±10 %
+        k = k23 if k23 else 0.5
+        ks = [k * 0.9, k, min(k * 1.1, 0.95)]
+    lo, mid, hi = (p + k * (100 - p) for k in ks)
+    w = min(max(f_obs, 0.0), 1.0) ** 2 if obs_part else 0.0  # el escrutinio parcial pesa poco al principio
+    if w:
+        lo, mid, hi = ((1 - w) * x + w * obs_part for x in (lo, mid, hi))
+    return {"proj": round(mid, 2), "lo": round(lo, 2), "hi": round(hi, 2), "hora": h, "av": round(p, 2),
+            "av23": p23, "f23": u.get("f23"), "obs": obs_part, "w_obs": round(w, 3)}
+
+
+def turnout_projection(f_nat, nat_obs_part):
+    av = state.get("av")
+    if not av or not av.get("nat"):
+        return None
+    nat_rows = [a for a in av["nat"].get("av") or [] if a[1] is not None and (a[2] or 0) >= 95]
+    if not nat_rows:
+        return None
+    knat23 = _k23(av["nat"], nat_rows[-1][0])
+    nat = _turn_unit(av["nat"], knat23, nat_obs_part, f_nat)
+    nat["avances"] = [{"hora": a[0], "part": a[1], "part23": a[3]} for a in av["nat"].get("av") or []]
+    prov = {}
+    for pc, u in (av.get("prov") or {}).items():
+        P = (state["cong"].get(pc) or {}).get("prov") or {}
+        e = P.get("e") or {}
+        obs = round(100 * (e.get("t") or 0) / e["ce"], 2) if e.get("ce") else None
+        f = (e.get("ce") or 0) / P["cn"] if P.get("cn") else 0.0
+        r = _turn_unit(u, knat23, obs, f)
+        if r:
+            r["name"] = u.get("n")
+            prov[pc] = r
+    return {"nat": nat, "prov": prov, "k18": list(TURN_K18)}
 
 
 SEN_SEATS_ISLAND = {"MALLORCA": 3, "GRAN CANARIA": 3, "TENERIFE": 3}

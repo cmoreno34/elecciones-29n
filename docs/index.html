@@ -194,8 +194,16 @@ function render() {
   $('#progbar').style.width = d.escrutado_pct + '%';
   $('#k-esc').textContent = pct(d.escrutado_pct, 2);
   $('#k-esc2').textContent = `mesas ${pct(d.mesas_pct, 1)}`;
-  $('#k-part').textContent = d.obs.participacion ? pct(d.obs.participacion, 2) : '–';
-  $('#k-part2').textContent = `${fmt(d.obs.votantes)} votantes escrutados`;
+  const tn = d.turnout?.nat;
+  if (tn) {
+    $('#k-part').textContent = pct(tn.proj, 1);
+    const avs = (tn.avances || []).map(a => `${a.hora} ${pct(a.part, 2)}` + (a.part23 != null ? ` (${a.part - a.part23 >= 0 ? '+' : ''}${(a.part - a.part23).toLocaleString('es-ES', {maximumFractionDigits: 1})} vs 2023)` : '')).join(' · ');
+    $('#k-part2').innerHTML = `proyección final ${pct(tn.lo, 1)}–${pct(tn.hi, 1)} · residentes · 2023: ${pct(tn.f23, 1)}<br>avances: ${avs}` +
+      (d.obs.participacion ? `<br>escrutado: ${pct(d.obs.participacion, 2)} (${fmt(d.obs.votantes)} votantes)` : '');
+  } else {
+    $('#k-part').textContent = d.obs.participacion ? pct(d.obs.participacion, 2) : '–';
+    $('#k-part2').textContent = `${fmt(d.obs.votantes)} votantes escrutados`;
+  }
   const b = d.bloc;
   $('#k-bloc').textContent = d.escrutado_pct > 0 ? b.seats : '–';
   $('#k-bloc2').innerHTML = d.escrutado_pct > 0 ? `horquilla ${b.seats_lo}–${b.seats_hi} · P(≥176) ${pct(b.p_majority, 0)} · ahora ${b.obs_seats} · Senado ${b.sen_proj}` : 'esperando primeros datos';
@@ -289,7 +297,9 @@ function provDetail() {
   const d = NOW.data; if (!NOW.sel) return;
   const p = d.provinces.find(x => x.code === NOW.sel); if (!p) return;
   $('#pv-name').textContent = p.name;
-  $('#pv-sub').textContent = `${p.seats} escaños · ${pct(p.f, 2)} escrutado`;
+  const tp = d.turnout?.prov?.[p.code];
+  $('#pv-sub').textContent = `${p.seats} escaños · ${pct(p.f, 2)} escrutado` +
+    (tp ? ` · participación proyectada ${pct(tp.proj, 1)} (${pct(tp.lo, 1)}–${pct(tp.hi, 1)}; ${tp.hora} ${pct(tp.av, 2)}, 2023 final ${pct(tp.f23, 1)})` : '');
   const mx = Math.max(...p.parties.map(x => Math.max(x.proj_pct, x.obs_pct)), 1);
   let h = '<div class="tscroll"><table><thead><tr><th>Candidatura</th><th>% escr.</th><th>% proy.</th><th style="min-width:110px"></th><th>Esc. ahora</th><th>Esc. proy.</th></tr></thead><tbody>';
   p.parties.forEach(x => {

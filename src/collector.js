@@ -26,6 +26,11 @@
     for (const x of e.partidos || []) { const v = x.votos?.def; if (v) o.p[x.codigo] = [v, x.enfrentamiento ?? null]; }
     return o;
   }
+  function compactAv(s, f23) { // [hora, % participación, % electores informados, % 2023 a la misma hora]
+    const av = (s?.avances?.avances || []).map(a => [a.hora, P(a.participacion), P(a.porcentajeElectores),
+      P((a.avancesAnt || []).find(b => b.convocatoria === '07-23')?.participacion) ?? null]);
+    return { n: s?.nombre, cn: s?.censoNoche, f23, av };
+  }
   function unit(s, withBase) {
     const o = { c: s.codigo, n: s.nombre, l: s.nivel, cn: s.censoNoche, nm: s.numMesas, k: s.escrutinio?.cargos ?? null, cera: s.isCera || null, e: compactEsc(s.escrutinio) };
     if (s.nivel <= 70) o.pl = (s.escrutinio?.partidos || []).map(x => x.codigo);
@@ -45,6 +50,13 @@
       const nat = await get('/scope/data/getScopeData/00000000000000000000000b/1/2/1/1/30');
       out.nat = nat ? unit(nat.scope, withBase) : null;
       const provSumm = {}; for (const m of nat?.mapa || []) provSumm[m.codigo] = m.escrutinio?.envio + ':' + P(m.escrutinio?.censoNocheEscrutado);
+      // avances de participación (14:00, 18:00) + participación final 2023 de residentes (pro)
+      const avr = await get('/scope/data/getScopeData/00000000000000000000000b/1/2/0/1/30');
+      if (avr) {
+        const f23 = {}; for (const m of nat?.mapa || []) f23[m.codigo] = P(m.escrutinioAnt?.[0]?.participacion) ?? null;
+        out.av = { nat: compactAv(avr.scope, P(nat?.scope?.escrutinioAnt?.[0]?.participacion) ?? null), prov: {} };
+        for (const m of avr.mapa || []) out.av.prov[m.codigo] = compactAv(m, f23[m.codigo] ?? null);
+      }
       let fetched = 0;
       for (const c of congCircs) {
         const key = provSumm[c.co];

@@ -59,6 +59,8 @@ def merge(state, rd):
         state["cong"][pc] = P
     for k, u in rd["sen"].items():
         state["sen"][k] = merge_unit(state["sen"].get(k), u)
+    if rd.get("av"):
+        state["av"] = rd["av"]
     return state
 
 
